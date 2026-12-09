@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cohortes webinaires YoGyFace</title>
+<meta name="claude:search" content="Simulateur de cohortes de paiements fractionnés pour des webinaires hebdomadaires sur 12 mois. On règle le CA par webinaire, la part comptant et le nombre d'échéances (4x ou 6x) pour voir les cohortes en escalier, le cash encaissé chaque mois face au CA facturé et l'argent restant dehors. Style page de journal économique, graphiques en barres et diagramme de Gantt avec pointillés mensuels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a money tool for the founder, financial-desk calm
+   IDEA the whiteboard staircase of cohorts redrawn as a newspaper chart, monthly dashed lines
+   PICTURE monthly bars billed vs cash, then the cohort staircase, then the money-outside mass
+   COLOUR white, ink #121212, red #e3120b for cash, slate #2e6f8e for billed, pale #e3ecf0 panels
+   TYPE Source Serif 4 600 display + Inter
+   LAYOUT laptop: title across, controls panel left + KPIs and chart right; phone: title, KPIs, chart, controls */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef2f4);--mute:light-dark(#5b6670,#9aa8b1);--red:light-dark(#e3120b,#ff4a3d);--slate:light-dark(#2e6f8e,#6fb3d3);--pale:light-dark(#e3ecf0,#1a2a32);--rule:light-dark(#d4dde2,#2a3b44);--lite:light-dark(#b9d2de,#2f5568)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:4px 10px;margin-bottom:14px}
+h1{font:600 clamp(28px,3.6vw,44px)/1.08 "Source Serif 4",Georgia,serif;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance;max-width:28ch}
+h2{font:600 clamp(22px,2.4vw,28px)/1.15 "Source Serif 4",Georgia,serif;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+.lede{color:var(--mute);margin:0 0 22px;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;align-items:start}
+.panel{background:var(--pale);padding:18px}
+.ctl{margin-bottom:16px}
+.ctl label,.lab{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.row{display:flex;gap:10px;align-items:center}
+input[type=number],input[type=date]{font:16px Inter,sans-serif;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:0}
+input[type=number]{max-width:9em}
+input[type=range]{width:100%;accent-color:var(--red);height:44px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.seg{display:flex;border:1px solid var(--ink)}
+.seg button{flex:1;min-height:44px;font:600 16px Inter,sans-serif;background:var(--bg);color:var(--ink);border:0;cursor:pointer}
+.seg button+button{border-left:1px solid var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--red)}
+.hint{font-size:13px;color:var(--mute);margin-top:4px}
+.reset{font:500 14px Inter,sans-serif;background:none;border:0;color:var(--mute);text-decoration:underline;cursor:pointer;min-height:44px;padding:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));border-top:2px solid var(--ink);margin-bottom:22px}
+.kpi{padding:12px 14px 12px 0;border-bottom:1px solid var(--rule)}
+.kpi b{display:block;font:600 clamp(26px,3vw,34px)/1.1 "Source Serif 4",Georgia,serif;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute);display:block}
+.kpi.out{background:var(--red);color:#fff;padding-left:14px;border-bottom-color:var(--red)}
+.kpi.out span{color:#fff;opacity:.9}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:4px 0 8px}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.fig{position:relative;min-height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#gfig{min-height:560px}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+svg text.k{fill:var(--ink);font-weight:600}
+svg text.r{fill:var(--red);font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:start}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+thead th{border-bottom:2px solid var(--ink);font-weight:600}
+tr.full td{background:color-mix(in srgb,var(--pale) 60%,transparent)}
+td.o{color:var(--red);font-weight:600}
+.cmp td:nth-child(n+2){font-weight:600}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.pale{background:var(--pale)}
+@media(max-width:860px){.grid,.two{grid-template-columns:minmax(0,1fr)}.panel{order:3}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}#gfig{min-height:460px}}
+</style>
+</head>
+<body>
+<section class="band">
+<div class="wrap">
+<span class="tab">Cohortes · paiements fractionnés</span>
+<h1 id="ttl">Cohortes de webinaires : CA facturé et cash encaissé sur 12 mois</h1>
+<p class="lede" id="lede">Un webinaire par semaine, une part comptant et le reste en échéances mensuelles. Chaque cohorte ajoute une marche jusqu'à la pleine puissance.</p>
+<div class="grid">
+<form class="panel" id="f" autocomplete="off">
+<div class="ctl"><label for="ca">CA total par webinaire</label>
+<div class="row"><input type="number" id="ca" min="0" step="1000"><span>€</span></div>
+<input type="range" id="car" min="5000" max="150000" step="1000" aria-label="CA total par webinaire"></div>
+<div class="ctl"><label for="cash">Dont comptant (encaissé le jour J)</label>
+<div class="row"><input type="number" id="cash" min="0" step="500"><span>€</span></div>
+<div class="hint" id="planh"></div></div>
+<div class="ctl"><span class="lab">Paiement du reste</span>
+<div class="seg" role="group" aria-label="Nombre d'échéances"><button type="button" data-n="4">4x</button><button type="button" data-n="6">6x</button></div></div>
+<label class="chk"><input type="checkbox" id="first"> 1re échéance le jour du webinaire</label>
+<div class="ctl"><label for="weeks">Semaines entre deux échéances</label><input type="number" id="weeks" min="1" max="8" step="1"></div>
+<div class="ctl"><label for="wpw">Webinaires par semaine</label><input type="number" id="wpw" min="1" max="5" step="1"></div>
+<div class="ctl"><label for="bad">Impayés sur les échéances (%)</label><input type="number" id="bad" min="0" max="50" step="1"></div>
+<div class="ctl"><label for="start">Premier webinaire</label><input type="date" id="start"></div>
+<button type="button" class="reset" id="rst">Revenir à 35 000 € · 5 000 € comptant · 6x</button>
+</form>
+<div>
+<div class="kpis" id="kpis"></div>
+<h2>Chaque mois : facturé contre encaissé</h2>
+<div class="legend"><span><i style="background:var(--lite)"></i>CA facturé (webinaires du mois)</span><span><i style="background:var(--red)"></i>Cash réellement encaissé</span></div>
+<div class="fig" id="mfig"><svg id="msvg" role="img" aria-label="Barres mensuelles du CA facturé et du cash encaissé"></svg></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band pale">
+<div class="wrap">
+<h2>Les cohortes en escalier</h2>
+<p class="lede" id="glede">Une ligne par webinaire, du jour J à la dernière échéance. Les points sont les encaissements, en rouge le comptant ; les pointillés séparent les mois.</p>
+<div class="fig" id="gfig"><svg id="gsvg" role="img" aria-label="Diagramme des cohortes de paiements"></svg></div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap two">
+<div>
+<h2>L'argent dehors</h2>
+<p class="lede" id="olede">Échéances déjà vendues mais pas encore encaissées, en fin de mois.</p>
+<div class="legend"><span><i style="background:var(--red)"></i><b id="lcur">6x</b></span><span><i style="background:none;border-top:2px dashed var(--ink);height:0;margin-bottom:4px"></i><b id="loth">4x</b>, pour comparer</span></div>
+<div class="fig" id="ofig"><svg id="osvg" role="img" aria-label="Argent dehors en fin de mois"></svg></div>
+</div>
+<div>
+<h2>4x ou 6x ?</h2>
+<p class="lede">Même CA, mêmes webinaires : seule la durée du crédit change.</p>
+<div class="scroll"><table class="cmp"><thead><tr><th></th><th>4x</th><th>6x</th></tr></thead><tbody id="cmp"></tbody></table></div>
+<p class="note">L'argent dehors ne disparaît pas : c'est un stock qui se renouvelle tant que les webinaires continuent. Il ne rentre en totalité que si l'on arrête de vendre.</p>
+</div>
+</div>
+</section>
+
+<section class="band" style="padding-top:0">
+<div class="wrap">
+<h2>Mois par mois</h2>
+<div class="scroll"><table><thead><tr><th>Mois</th><th>Webinaires</th><th>CA facturé</th><th>Cash encaissé</th><th>Cash / CA</th><th>Impayés</th><th>Argent dehors</th></tr></thead><tbody id="tb"></tbody></table></div>
+<p class="note">Les lignes teintées sont celles où toutes les échéances tournent déjà (pleine puissance). Les mois à 5 webinaires font monter le facturé, pas tout de suite le cash.</p>
+</div>
+</section>
+
+<script>
+{
+const D={ca:35000,cash:5000,n:6,first:false,weeks:4,wpw:1,bad:0,start:'2027-01-07'};
+const KEY='yogy-cohortes-v1';
+let P={...D};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)P={...D,...s}}catch(e){}
+const $=id=>document.getElementById(id);
+const eur=v=>Math.round(v).toLocaleString('fr-FR')+' €';
+const k=v=>{const a=Math.abs(v);return (a>=1e6?(v/1e6).toLocaleString('fr-FR',{maximumFractionDigits:2})+' M€':Math.round(v/1000).toLocaleString('fr-FR')+' k€')};
+const parseD=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3]):new Date(2027,0,7)};
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const mname=(y,m,long)=>new Date(y,m,1).toLocaleDateString('fr-FR',{month:long?'long':'short'});
+const dname=d=>d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+
+function sim(p,n){
+  const st=parseD(p.start),y0=st.getFullYear(),m0=st.getMonth();
+  const mi=d=>(d.getFullYear()-y0)*12+d.getMonth()-m0;
+  const end=new Date(y0,m0+12,1);
+  const cash=Math.min(p.cash,p.ca),plan=p.ca-cash,ech=plan/n,off=p.first?0:1,bad=p.bad/100;
+  const M=Array.from({length:12},(_,i)=>({y:new Date(y0,m0+i,1).getFullYear(),m:(m0+i)%12,fact:0,enc:0,lost:0,out:0,w:0}));
+  const C=[];
+  for(let i=0;;i++){
+    const d=add(st,Math.round(i*7/Math.max(1,p.wpw)));if(d>=end)break;
+    const pays=[{d,v:cash,c:1}];
+    for(let j=0;j<n;j++)pays.push({d:add(d,(j+off)*p.weeks*7),v:ech});
+    C.push({d,pays,last:pays[pays.length-1].d});
+    const m=mi(d);M[m].fact+=p.ca;M[m].w++;
+    for(const q of pays){const mm=mi(q.d);if(mm<12){const g=q.c?q.v:q.v*(1-bad);M[mm].enc+=g;M[mm].lost+=q.v-g}}
+  }
+  let cf=0,ce=0,cl=0;for(const r of M){cf+=r.fact;ce+=r.enc;cl+=r.lost;r.out=cf-ce-cl}
+  const full=C.length?mi(C[0].last)+1:12;
+  const wk=(n-1+off)*p.weeks;
+  return {M,C,full,wk,cf,ce,cl,st,end,mi,ech,plan,cash,n};
+}
+
+function sync(){
+  $('ca').value=P.ca;$('car').value=Math.min(150000,P.ca);$('cash').value=P.cash;$('first').checked=P.first;
+  $('weeks').value=P.weeks;$('wpw').value=P.wpw;$('bad').value=P.bad;$('start').value=P.start;
+  for(const b of document.querySelectorAll('.seg button'))b.setAttribute('aria-pressed',String(+b.dataset.n===P.n));
+}
+const num=(id,min,max)=>{const v=parseFloat($(id).value);return isFinite(v)?Math.min(max,Math.max(min,v)):D[id]};
+function read(src){
+  P.ca=src==='car'?+$('car').value:num('ca',0,1e7);
+  P.cash=Math.min(num('cash',0,1e7),P.ca);
+  P.first=$('first').checked;P.weeks=Math.round(num('weeks',1,8));P.wpw=Math.round(num('wpw',1,5));P.bad=num('bad',0,50);
+  P.start=$('start').value||D.start;
+}
+$('f').addEventListener('input',e=>{read(e.target.id);if(e.target.id==='car')$('ca').value=P.ca;if(e.target.id==='ca')$('car').value=Math.min(150000,P.ca);render()});
+$('f').addEventListener('submit',e=>e.preventDefault());
+for(const b of document.querySelectorAll('.seg button'))b.addEventListener('click',()=>{P.n=+b.dataset.n;sync();render()});
+$('rst').addEventListener('click',()=>{P={...D};sync();render()});
+
+let S,O;
+function render(){
+  try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}
+  S=sim(P,P.n);O=sim(P,P.n===6?4:6);
+  const last=S.M[11],fm=S.M[Math.min(11,S.full)];
+  $('planh').textContent=S.plan>0?`Reste ${eur(S.plan)} en ${P.n} échéances de ${eur(S.ech)}`:'Tout est payé comptant';
+  $('ttl').textContent=`En ${P.n}x, la pleine puissance arrive en semaine ${S.wk} et ${k(last.out)} restent dehors en permanence`;
+  $('lede').textContent=`${eur(P.ca)} par webinaire : ${eur(S.cash)} comptant, puis ${P.n} × ${eur(S.ech)} toutes les ${P.weeks} semaines. Le cash mensuel rejoint le facturé en ${mname(fm.y,fm.m,true)} ; d'ici là, chaque nouvelle cohorte ajoute une marche.`;
+  $('kpis').innerHTML=[
+    ['out',k(last.out),'Argent dehors fin '+mname(last.y,last.m,true)],
+    ['',k(last.enc),'Cash encaissé en '+mname(last.y,last.m,true)+' vs '+k(last.fact)+' facturés'],
+    ['',k(S.M[0].enc),'Cash du 1er mois vs '+k(S.M[0].fact)+' facturés'],
+    ['',k(S.ce),'Cash sur 12 mois, '+Math.round(S.ce/S.cf*100)+' % des '+k(S.cf)+' facturés']
+  ].map(([c,v,l])=>`<div class="kpi ${c}"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('lcur').textContent=P.n+'x';$('loth').textContent=O.n+'x';
+  $('olede').textContent=`Échéances déjà vendues mais pas encore encaissées, en fin de mois. En ${P.n}x le stock se stabilise vers ${k(last.out)} ; en ${O.n}x vers ${k(O.M[11].out)}.`;
+  const A=P.n===4?S:O,B=P.n===4?O:S;
+  const rows=[
+    ['Pleine puissance',x=>'semaine '+x.wk],
+    ['Cash du 1er mois',x=>k(x.M[0].enc)],
+    ['Cash du 3e mois',x=>k(x.M[2].enc)],
+    ['Cash sur 12 mois',x=>k(x.ce)],
+    ['Argent dehors fin M12',x=>k(x.M[11].out)],
+    ['Échéance par client',x=>eur(x.ech)]
+  ];
+  $('cmp').innerHTML=rows.map(([l,f])=>`<tr><td>${l}</td><td>${f(A)}</td><td>${f(B)}</td></tr>`).join('');
+  $('tb').innerHTML=S.M.map((r,i)=>`<tr class="${i>=S.full?'full':''}"><td>${mname(r.y,r.m,true)} ${r.y}</td><td>${r.w}</td><td>${eur(r.fact)}</td><td>${eur(r.enc)}</td><td>${r.fact?Math.round(r.enc/r.fact*100)+' %':'–'}</td><td>${eur(r.lost)}</td><td class="o">${eur(r.out)}</td></tr>`).join('')+
+    `<tr><td><b>Total</b></td><td><b>${S.C.length}</b></td><td><b>${eur(S.cf)}</b></td><td><b>${eur(S.ce)}</b></td><td><b>${Math.round(S.ce/S.cf*100)} %</b></td><td><b>${eur(S.cl)}</b></td><td class="o">${eur(last.out)}</td></tr>`;
+  drawM();drawG();drawO();
+}
+
+const ms=$('msvg'),gs=$('gsvg'),os=$('osvg');
+const nice=v=>{const p=10**Math.floor(Math.log10(v||1)),f=v/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p};
+function yAxis(W,max,top,bot,left,fmt){
+  const st=nice(max/4);let s='';
+  for(let v=0;v<=max+1;v+=st){const y=bot-(v/max)*(bot-top);s+=`<line x1="${left}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--rule)"/><text x="${left-8}" y="${y+4}" text-anchor="end">${fmt(v)}</text>`}
+  return s;
+}
+function drawM(){
+  if(!S)return;const W=ms.clientWidth,H=ms.clientHeight,L=W<520?44:58,T=16,Bt=H-28;
+  const mx=nice(Math.max(...S.M.map(r=>Math.max(r.fact,r.enc)))*1.05);const top=mx;
+  const max=Math.ceil(Math.max(...S.M.map(r=>Math.max(r.fact,r.enc)))/nice(mx/4))*nice(mx/4)||1;
+  let s=yAxis(W,max,T,Bt,L,k);
+  const bw=(W-L)/12,g=Math.max(1,bw*.08),b=(bw-g*3)/2;
+  S.M.forEach((r,i)=>{
+    const x=L+i*bw+g,hf=r.fact/max*(Bt-T),he=r.enc/max*(Bt-T);
+    s+=`<rect x="${x}" y="${Bt-hf}" width="${b}" height="${hf}" fill="var(--lite)"><title>${mname(r.y,r.m,true)} : ${eur(r.fact)} facturés (${r.w} webinaires)</title></rect>`;
+    s+=`<rect x="${x+b+g}" y="${Bt-he}" width="${b}" height="${he}" fill="var(--red)"><title>${mname(r.y,r.m,true)} : ${eur(r.enc)} encaissés</title></rect>`;
+    if(W>=520||i%2===0)s+=`<text x="${x+b+g/2}" y="${H-8}" text-anchor="middle">${W<520?mname(r.y,r.m).slice(0,3):mname(r.y,r.m)}</text>`;
+    if(W>=760)s+=`<text class="r" x="${x+b*1.5+g}" y="${Bt-he-6}" text-anchor="middle">${Math.round(r.enc/1000)}</text>`;
+  });
+  if(S.full<12){const x=L+S.full*bw;s+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${Bt}" stroke="var(--ink)" stroke-dasharray="3 3"/><text class="k" x="${x+6}" y="${T+12}">pleine puissance</text>`}
+  ms.innerHTML=s;
+}
+function drawG(){
+  if(!S)return;const W=gs.clientWidth,H=gs.clientHeight,L=W<520?8:16,R=12,T=34,Bt=H-8;
+  const t0=new Date(S.st.getFullYear(),S.st.getMonth(),1);
+  const lastPay=S.C.length?S.C[S.C.length-1].last:S.end;
+  const t1=new Date(lastPay.getFullYear(),lastPay.getMonth()+1,1);
+  const span=(t1-t0)||1,X=d=>L+(d-t0)/span*(W-L-R);
+  let s=`<rect x="${X(S.end)}" y="${T-6}" width="${X(t1)-X(S.end)}" height="${Bt-T+6}" fill="var(--bg)" opacity=".7"/>`;
+  s+=`<text class="k" x="${X(S.end)+6}" y="${T-18}">après 12 mois</text>`;
+  const nm=Math.round(span/2.63e9);
+  for(let i=0;i<=nm+1;i++){
+    const d=new Date(t0.getFullYear(),t0.getMonth()+i,1);if(d>t1)break;const x=X(d);
+    s+=`<line x1="${x}" x2="${x}" y1="${T-6}" y2="${Bt}" stroke="var(--mute)" stroke-dasharray="4 4" stroke-width="1"/>`;
+    const nx=X(new Date(d.getFullYear(),d.getMonth()+1,1));
+    if(d<t1&&(W>=620||i%2===0)&&d<S.end)s+=`<text x="${(x+nx)/2}" y="${T-18}" text-anchor="middle">${mname(d.getFullYear(),d.getMonth())}</text>`;
+  }
+  const n=S.C.length,rh=(Bt-T)/Math.max(1,n),sw=Math.max(2,Math.min(7,rh*.55)),r=Math.max(1.6,Math.min(4,rh*.38));
+  S.C.forEach((c,i)=>{
+    const y=T+rh*(i+.5);
+    s+=`<line x1="${X(c.d)}" x2="${X(c.last)}" y1="${y}" y2="${y}" stroke="var(--slate)" stroke-width="${sw}" stroke-linecap="round" opacity=".85"><title>Webinaire du ${dname(c.d)} : dernière échéance le ${dname(c.last)}</title></line>`;
+    c.pays.forEach((q,j)=>{s+=`<circle cx="${X(q.d)}" cy="${y}" r="${j?r:r*1.35}" fill="${j?'var(--bg)':'var(--red)'}" stroke="${j?'var(--ink)':'none'}" stroke-width="1"/>`});
+  });
+  if(n){const x=X(S.C[0].last);s+=`<line x1="${x}" x2="${x}" y1="${T-6}" y2="${Bt}" stroke="var(--red)" stroke-width="2"/><text class="r" x="${x-6}" y="${Bt-6}" text-anchor="end">semaine ${S.wk} : pleine puissance</text>`}
+  gs.innerHTML=s;
+}
+function drawO(){
+  if(!S)return;const W=os.clientWidth,H=os.clientHeight,L=W<520?44:58,R=W<520?44:64,T=18,Bt=H-28;
+  const mx=Math.max(...S.M.map(r=>r.out),...O.M.map(r=>r.out))||1,st=nice(mx/4),max=Math.ceil(mx/st)*st;
+  let s=yAxis(W-R,max,T,Bt,L,k);
+  const bw=(W-L-R)/12,Y=v=>Bt-v/max*(Bt-T);
+  let a=`M${L},${Bt}`;S.M.forEach((r,i)=>{a+=`L${L+i*bw},${Y(r.out)}L${L+(i+1)*bw},${Y(r.out)}`});a+=`L${L+12*bw},${Bt}Z`;
+  s+=`<path d="${a}" fill="var(--red)" opacity=".9"/>`;
+  let o='';O.M.forEach((r,i)=>{o+=(i?'L':'M')+`${L+i*bw},${Y(r.out)}L${L+(i+1)*bw},${Y(r.out)}`});
+  s+=`<path d="${o}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4"/>`;
+  S.M.forEach((r,i)=>{if(W>=520||i%2===0)s+=`<text x="${L+(i+.5)*bw}" y="${H-8}" text-anchor="middle">${mname(r.y,r.m).slice(0,W<520?3:5)}</text>`});
+  const l=S.M[11].out,lo=O.M[11].out,ya=Y(l),yb=Y(lo),sep=Math.abs(ya-yb)<16?(ya<yb?-8:8):0;
+  s+=`<text class="r" x="${L+12*bw+6}" y="${ya+4+sep}">${k(l)}</text><text class="k" x="${L+12*bw+6}" y="${yb+4-sep}">${k(lo)}</text>`;
+  os.innerHTML=s;
+}
+const ro=new ResizeObserver(()=>{drawM();drawG();drawO()});
+[ms,gs,os].forEach(x=>ro.observe(x));
+sync();render();
+}
+</script>
+</body>
+</html>
